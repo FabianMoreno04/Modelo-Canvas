@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Modelo de Negocio con Canvas</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(135deg, #f5f5f5 0%, #e0e0e0 100%);
+            padding: 20px;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 30px;
+            font-size: 2em;
+        }
+
+        .canvas-container {
+            background: white;
+            border: 4px solid #666;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            aspect-ratio: 16/11;
+        }
+
+        .top-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr 1fr 1fr;
+            height: 55%;
+            border-bottom: 2px solid #666;
+        }
+
+        .bottom-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            height: 45%;
+        }
+        
+        .bottom-row .block {
+            border-top: 2px solid #666;
+        }
+
+        .block {
+            border-right: 2px solid #666;
+            padding: 10px;
+            background: white;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            overflow-y: auto;
+        }
+
+        .block:last-child {
+            border-right: none;
+        }
+
+        .block:hover {
+            background: #f9f9f9;
+        }
+
+        .block.selected {
+            background: #e3f2fd;
+            box-shadow: inset 0 0 0 2px #2196F3;
+        }
+
+        .double-block {
+            display: flex;
+            flex-direction: column;
+            border-right: 2px solid #666;
+        }
+
+        .double-block .block {
+            height: 50%;
+            border-right: none;
+        }
+
+        .double-block .block:first-child {
+            border-bottom: 2px solid #666;
+        }
+        
+        .double-block:last-child {
+            border-right: none;
+        }
+
+        .block-header {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            margin-bottom: 8px;
+            padding-bottom: 5px;
+            border-bottom: 1px solid #ddd;
+        }
+
+        .block-header svg {
+            width: 16px;
+            height: 16px;
+            stroke: #333;
+            flex-shrink: 0;
+        }
+
+        .block-title {
+            font-weight: bold;
+            font-size: 0.8em;
+            color: #333;
+            line-height: 1.2;
+        }
+
+        .block-content {
+            font-size: 0.65em;
+            color: #555;
+            line-height: 1.3;
+        }
+
+        .block-content p {
+            margin-bottom: 2px;
+        }
+
+        .block-content .subtitle {
+            font-weight: 600;
+            margin-top: 6px;
+            margin-bottom: 2px;
+            color: #333;
+            font-size: 1.05em;
+        }
+
+        .block-content .indent {
+            margin-left: 10px;
+            color: #666;
+        }
+
+        .block-content .space {
+            height: 4px;
+        }
+
+        .footer-text {
+            text-align: center;
+            margin-top: 15px;
+            color: #666;
+            font-size: 0.9em;
+        }
+        
+        .download-btn {
+            display: block;
+            margin: 20px auto 0;
+            padding: 12px 30px;
+            background: #2196F3;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            font-size: 1em;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.3s ease;
+            box-shadow: 0 2px 8px rgba(33, 150, 243, 0.3);
+        }
+        
+        .download-btn:hover {
+            background: #1976D2;
+            box-shadow: 0 4px 12px rgba(33, 150, 243, 0.4);
+        }
+        
+        .download-btn:active {
+            transform: scale(0.98);
+        }
+        
+        .edit-mode-btn {
+            display: block;
+            margin: 10px auto 0;
+            padding: 12px 30px;
+            background: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            font-size: 1em;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.3s ease;
+            box-shadow: 0 2px 8px rgba(76, 175, 80, 0.3);
+        }
+        
+        .edit-mode-btn:hover {
+            background: #45a049;
+            box-shadow: 0 4px 12px rgba(76, 175, 80, 0.4);
+        }
+        
+        .edit-mode-btn.active {
+            background: #FF9800;
+        }
+        
+        .edit-mode-btn.active:hover {
+            background: #F57C00;
+        }
+        
+        .block-content[contenteditable="true"] {
+            outline: 2px dashed #4CAF50;
+            outline-offset: -2px;
+            background: #f1f8f4;
+        }
+        
+        .block-content[contenteditable="true"]:focus {
+            outline: 2px solid #4CAF50;
+            background: #e8f5e9;
+        }
+        
+        @media print {
+            body {
+                padding: 0;
+                background: white;
+            }
+            
+            .download-btn,
+            .edit-mode-btn,
+            .footer-text {
+                display: none;
+            }
+            
+            .container {
+                max-width: 100%;
+            }
+            
+            h1 {
+                margin-bottom: 10px;
+                font-size: 1.5em;
+            }
+            
+            .canvas-container {
+                box-shadow: none;
+                border: 3px solid #666;
+                page-break-inside: avoid;
+            }
+        }
+
+        @media (max-width: 1024px) {
+            .canvas-container {
+                aspect-ratio: auto;
+                min-height: 800px;
+            }
+
+            .top-row {
+                grid-template-columns: 1fr;
+                height: auto;
+            }
+
+            .bottom-row {
+                grid-template-columns: 1fr;
+                height: auto;
+            }
+
+            .block {
+                border-right: none;
+                border-bottom: 2px solid #666;
+                min-height: 150px;
+            }
+
+            .double-block {
+                flex-direction: row;
+            }
+
+            .double-block .block {
+                width: 50%;
+                height: auto;
+                border-right: 2px solid #666;
+                border-bottom: none;
+            }
+
+            .double-block .block:first-child {
+                border-bottom: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Modelo de Negocio con Canvas</h1>
+        
+        <div class="canvas-container">
+            <!-- Top Row -->
+            <div class="top-row">
+                <!-- Socios Clave -->
+                <div class="block" onclick="toggleBlock(this)">
+                    <div class="block-header">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
+                        </svg>
+                        <div class="block-title">Socios Clave</div>
+                    </div>
+                    <div class="block-content">
+                        <p>• Almacenes de materiales</p>
+                        <p>• Fabricantes de materiales</p>
+                        <p>• Proveedores de AR/3D</p>
+                        <p>• Desarrolladores software</p>
+                        <p>• Hosting y cloud</p>
+                        <p>• Arquitectos e interioristas</p>
+                        <p>• Marketing digital</p>
+                    </div>
+                </div>
+
+                <!-- Actividades y Recursos -->
+                <div class="double-block">
+                    <div class="block" onclick="toggleBlock(this)">
+                        <div class="block-header">
+                            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+                            </svg>
+                            <div class="block-title">Actividades Clave</div>
+                        </div>
+                        <div class="block-content">
+                            <p>• Desarrollo plataforma</p>
+                            <p>• Modelado 3D</p>
+                            <p>• Actualización catálogo</p>
+                            <p>• Optimización algoritmos</p>
+                            <p>• Soporte técnico</p>
+                            <p>• Marketing B2B</p>
+                            <p>• Gestión relaciones</p>
+                            <p>• Análisis de datos</p>
+                        </div>
+                    </div>
+
+                    <div class="block" onclick="toggleBlock(this)">
+                        <div class="block-header">
+                            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+                            </svg>
+                            <div class="block-title">Recursos Clave</div>
+                        </div>
+                        <div class="block-content">
+                            <p>• Equipo desarrollo</p>
+                            <p>• Plataforma AR/3D</p>
+                            <p>• Base datos materiales</p>
+                            <p>• Infraestructura tech</p>
+                            <p>• Equipo comercial B2B</p>
+                            <p>• Propiedad intelectual</p>
+                            <p>• Red almacenes</p>
+                            <p>• Capital inversión</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Propuesta de Valor -->
+                <div class="block" onclick="toggleBlock(this)">
+                    <div class="block-header">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v13m0-13V6a2 2 0 112 2h-2zm0 0V5.5A2.5 2.5 0 109.5 8H12zm-7 4h14M5 12a2 2 0 110-4h14a2 2 0 110 4M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7" />
+                        </svg>
+                        <div class="block-title">Propuesta de Valor</div>
+                    </div>
+                    <div class="block-content">
+                        <p class="subtitle">Clientes Finales:</p>
+                        <p>• Visualización realista</p>
+                        <p>• Reduce incertidumbre</p>
+                        <p>• Ahorro devoluciones</p>
+                        <p>• Experiencia personalizada</p>
+                        <p>• Mayor confianza</p>
+                        <div class="space"></div>
+                        <p class="subtitle">Almacenes:</p>
+                        <p>• Diferenciación competitiva</p>
+                        <p>• Reduce devoluciones</p>
+                        <p>• Aumenta conversión</p>
+                        <p>• Mejora satisfacción</p>
+                        <p>• Herramienta innovadora</p>
+                    </div>
+                </div>
+
+                <!-- Relación y Canales -->
+                <div class="double-block">
+                    <div class="block" onclick="toggleBlock(this)">
+                        <div class="block-header">
+                            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
+                            </svg>
+                            <div class="block-title">Relación con Clientes</div>
+                        </div>
+                        <div class="block-content">
+                            <p class="subtitle">Almacenes (B2B):</p>
+                            <p>• Asistencia personalizada</p>
+                            <p>• Soporte técnico</p>
+                            <p>• Capacitación continua</p>
+                            <p>• Account managers</p>
+                            <p>• Updates automáticas</p>
+                            <div class="space"></div>
+                            <p class="subtitle">Usuarios (B2B2C):</p>
+                            <p>• Interfaz intuitiva</p>
+                            <p>• Tutoriales interactivos</p>
+                            <p>• Chat de soporte</p>
+                            <p>• Comunidad usuarios</p>
+                        </div>
+                    </div>
+
+                    <div class="block" onclick="toggleBlock(this)">
+                        <div class="block-header">
+                            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+                            </svg>
+                            <div class="block-title">Canales</div>
+                        </div>
+                        <div class="block-content">
+                            <p class="subtitle">Almacenes:</p>
+                            <p>• Ventas directas</p>
+                            <p>• Ferias del sector</p>
+                            <p>• LinkedIn y B2B</p>
+                            <p>• Referencias</p>
+                            <p>• Demostraciones</p>
+                            <div class="space"></div>
+                            <p class="subtitle">Usuarios Finales:</p>
+                            <p>• Punto de venta</p>
+                            <p>• Website y app móvil</p>
+                            <p>• Redes sociales</p>
+                            <p>• Marketing digital</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Segmentos -->
+                <div class="block" onclick="toggleBlock(this)">
+                    <div class="block-header">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
+                        </svg>
+                        <div class="block-title">Segmentos de Clientes</div>
+                    </div>
+                    <div class="block-content">
+                        <p class="subtitle">Principales (B2B):</p>
+                        <p>• Almacenes materiales</p>
+                        <p>• Ferreterías especializadas</p>
+                        <p>• Tiendas de acabados</p>
+                        <p>• Home centers</p>
+                        <div class="space"></div>
+                        <p class="subtitle">Secundarios:</p>
+                        <p>• Estudios arquitectura</p>
+                        <p>• Empresas constructoras</p>
+                        <p>• Diseñadores interiores</p>
+                        <div class="space"></div>
+                        <p class="subtitle">Usuarios Finales:</p>
+                        <p>• En construcción</p>
+                        <p>• Renovando hogar</p>
+                        <p>• Pequeños contratistas</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Bottom Row -->
+            <div class="bottom-row">
+                <!-- Estructura de Costes -->
+                <div class="block" onclick="toggleBlock(this)">
+                    <div class="block-header">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" />
+                        </svg>
+                        <div class="block-title">Estructura de Costes</div>
+                    </div>
+                    <div class="block-content">
+                        <p class="subtitle">Costes Fijos:</p>
+                        <p>• Salarios del equipo</p>
+                        <p>• Infraestructura tecnológica</p>
+                        <p>• Oficinas y administración</p>
+                        <p>• Licencias de software</p>
+                        <div class="space"></div>
+                        <p class="subtitle">Costes Variables:</p>
+                        <p>• Procesamiento y renderizado</p>
+                        <p>• Marketing y publicidad</p>
+                        <p>• Comisiones de venta</p>
+                        <p>• Digitalización de productos</p>
+                        <div class="space"></div>
+                        <p class="subtitle">Inversiones:</p>
+                        <p>• I+D para mejora continua</p>
+                        <p>• Expansión a nuevos mercados</p>
+                        <p>• Nuevas funcionalidades</p>
+                    </div>
+                </div>
+
+                <!-- Fuentes de Ingresos -->
+                <div class="block" onclick="toggleBlock(this)">
+                    <div class="block-header">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                        <div class="block-title">Fuentes de Ingresos</div>
+                    </div>
+                    <div class="block-content">
+                        <p>• Licencias SaaS por almacén</p>
+                        <p class="indent">- Suscripción mensual/anual</p>
+                        <p class="indent">- Planes según uso</p>
+                        <div class="space"></div>
+                        <p>• Modelo freemium escalonado</p>
+                        <p class="indent">- Básico con catálogo limitado</p>
+                        <p class="indent">- Premium completo</p>
+                        <div class="space"></div>
+                        <p>• Comisión por conversión</p>
+                        <p class="indent">- % sobre ventas generadas</p>
+                        <div class="space"></div>
+                        <p>• Servicios adicionales</p>
+                        <p class="indent">- Digitalización personalizada</p>
+                        <p class="indent">- Analítica avanzada</p>
+                        <div class="space"></div>
+                        <p>• Publicidad de fabricantes</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="footer-text">
+            Haz clic en cualquier bloque para resaltarlo
+        </div>
+        
+        <button class="edit-mode-btn" onclick="toggleEditMode()">
+            ✏️ Activar Modo Edición
+        </button>
+        
+        <button class="download-btn" onclick="downloadPDF()">
+            📥 Descargar como PDF
+        </button>
+    </div>
+
+    <script>
+        let editMode = false;
+        
+        function toggleBlock(element) {
+            if (editMode) return; // No resaltar en modo edición
+            
+            if (element.classList.contains('selected')) {
+                element.classList.remove('selected');
+            } else {
+                document.querySelectorAll('.block').forEach(block => {
+                    block.classList.remove('selected');
+                });
+                element.classList.add('selected');
+            }
+        }
+        
+        function toggleEditMode() {
+            editMode = !editMode;
+            const btn = document.querySelector('.edit-mode-btn');
+            const allContents = document.querySelectorAll('.block-content');
+            
+            if (editMode) {
+                btn.textContent = '💾 Guardar Cambios';
+                btn.classList.add('active');
+                allContents.forEach(content => {
+                    content.setAttribute('contenteditable', 'true');
+                });
+                // Remover selecciones
+                document.querySelectorAll('.block').forEach(block => {
+                    block.classList.remove('selected');
+                });
+            } else {
+                btn.textContent = '✏️ Activar Modo Edición';
+                btn.classList.remove('active');
+                allContents.forEach(content => {
+                    content.removeAttribute('contenteditable');
+                });
+            }
+        }
+        
+        function downloadPDF() {
+            // Desactivar modo edición si está activo
+            if (editMode) {
+                toggleEditMode();
+            }
+            
+            // Remover selecciones antes de imprimir
+            document.querySelectorAll('.block').forEach(block => {
+                block.classList.remove('selected');
+            });
+            
+            window.print();
+        }
+    </script>
+</body>
+</html>
